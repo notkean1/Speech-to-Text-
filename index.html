@@ -466,7 +466,12 @@
         activeLangBadge: document.getElementById('activeLangBadge'),
         waveformBars: document.getElementById('waveformBars'),
         elapsedTimer: document.getElementById('elapsedTimer'),
+        liveDot: document.getElementById('liveDot'),
+        liveStateText: document.getElementById('liveStateText'),
+        statusSubtitle: document.getElementById('statusSubtitle'),
         audioFeedbackText: document.getElementById('audioFeedbackText'),
+        volumeMeterFill: document.getElementById('volumeMeterFill'),
+        dbReadout: document.getElementById('dbReadout'),
         feedbackBanner: document.getElementById('feedbackBanner'),
         feedbackBannerText: document.getElementById('feedbackBannerText'),
         dismissBannerBtn: document.getElementById('dismissBannerBtn'),
@@ -495,6 +500,14 @@
         lineCountMetric: document.getElementById('lineCountMetric'),
         gainButtons: Array.from(document.querySelectorAll('.gain-btn')),
       };
+
+      function setTextSafe(el, value) {
+        if (el) el.textContent = value;
+      }
+
+      function setClassNameSafe(el, className) {
+        if (el) el.className = className;
+      }
 
       // Strictly 2 languages supported: English ('en-US') and Tagalog ('fil-PH' with 'tl-PH' fallback)
       const LANG_CONFIG = {
@@ -591,8 +604,10 @@
       function syncLanguageIndicators(customStatus = '') {
         const activeMeta = LANG_CONFIG[state.currentSpeechLangKey] || LANG_CONFIG.en;
         const modePrefix = state.langMode === 'auto-bilingual' ? 'Auto' : 'Lock';
-        dom.activeLangBadge.textContent = `${activeMeta.short} (${modePrefix})`;
-        dom.interimLangTag.textContent = activeMeta.short;
+        setTextSafe(dom.activeLangBadge, `${activeMeta.short} (${modePrefix})`);
+        setTextSafe(dom.interimLangTag, activeMeta.short);
+
+        if (!dom.statusSubtitle) return;
 
         if (customStatus) {
           dom.statusSubtitle.textContent = customStatus;
@@ -781,13 +796,14 @@
 
       function resetWaveformBars() {
         state.barElements.forEach((bar) => {
+          if (!bar) return;
           const idle = Number(bar.dataset.idleHeight || 12);
           bar.style.height = `${idle}px`;
           bar.classList.remove('bg-indigo-500', 'bg-amber-500', 'bg-rose-500');
           bar.classList.add('bg-slate-300/90');
         });
-        dom.volumeMeterFill.style.width = '0%';
-        dom.dbReadout.textContent = '0%';
+        if (dom.volumeMeterFill) dom.volumeMeterFill.style.width = '0%';
+        setTextSafe(dom.dbReadout, '0%');
       }
 
       async function setupWebAudio() {
@@ -871,27 +887,31 @@
           const rms = Math.sqrt(sumSquares / timeData.length);
           const levelPercent = Math.min(100, Math.round(rms * 260));
 
-          dom.volumeMeterFill.style.width = `${levelPercent}%`;
-          dom.dbReadout.textContent = `${levelPercent}%`;
+          if (dom.volumeMeterFill) dom.volumeMeterFill.style.width = `${levelPercent}%`;
+          setTextSafe(dom.dbReadout, `${levelPercent}%`);
 
           let barColorClass = 'bg-indigo-500';
-          dom.volumeMeterFill.className = 'h-full rounded-full transition-all duration-75 bg-indigo-500';
+          if (dom.volumeMeterFill) {
+            dom.volumeMeterFill.className = 'h-full rounded-full transition-all duration-75 bg-indigo-500';
+          }
 
           if (levelPercent >= 78) {
             barColorClass = 'bg-rose-500';
-            dom.volumeMeterFill.className = 'h-full rounded-full transition-all duration-75 bg-rose-500';
+            if (dom.volumeMeterFill) {
+              dom.volumeMeterFill.className = 'h-full rounded-full transition-all duration-75 bg-rose-500';
+            }
             lowSignalFrames = 0;
-            dom.audioFeedbackText.textContent = 'High input / background noise — lower gain or move mic back.';
+            setTextSafe(dom.audioFeedbackText, 'High input / background noise — lower gain or move mic back.');
           } else if (levelPercent <= 5) {
             lowSignalFrames++;
             if (lowSignalFrames > 35 && !state.lastInterimText && !state.runningBufferText) {
-              dom.audioFeedbackText.textContent = 'Low mic signal — speak closer or raise Gain (1.2x / 1.5x).';
+              setTextSafe(dom.audioFeedbackText, 'Low mic signal — speak closer or raise Gain (1.2x / 1.5x).');
             } else if (!state.lastInterimText) {
-              dom.audioFeedbackText.textContent = 'Listening quietly — ready for Speaker 1.';
+              setTextSafe(dom.audioFeedbackText, 'Listening quietly — ready for Speaker 1.');
             }
           } else {
             lowSignalFrames = 0;
-            dom.audioFeedbackText.textContent = 'Good voice level detected — capturing live words.';
+            setTextSafe(dom.audioFeedbackText, 'Good voice level detected — capturing live words.');
           }
 
           // Clamp max bar height to 48px inside the 56px (h-14) locked bar strip
@@ -973,8 +993,8 @@
         const backoff = Math.min(1200, delayMs + Math.min(5, state.restartAttempts - 1) * 90);
         const shortLang = LANG_CONFIG[state.currentSpeechLangKey].short;
 
-        dom.liveDot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-live-dot';
-        dom.liveStateText.textContent = `Restarting Stream (${shortLang})`;
+        setClassNameSafe(dom.liveDot, 'w-2 h-2 rounded-full bg-amber-500 animate-live-dot');
+        setTextSafe(dom.liveStateText, `Restarting Stream (${shortLang})`);
 
         state.restartTimerId = setTimeout(() => {
           state.restartTimerId = null;
@@ -1006,8 +1026,8 @@
           state.restartAttempts = 0;
           const shortLang = LANG_CONFIG[state.currentSpeechLangKey].short;
 
-          dom.liveDot.className = 'w-2 h-2 rounded-full bg-rose-500 animate-live-dot';
-          dom.liveStateText.textContent = `Listening (${shortLang})`;
+          setClassNameSafe(dom.liveDot, 'w-2 h-2 rounded-full bg-rose-500 animate-live-dot');
+          setTextSafe(dom.liveStateText, `Listening (${shortLang})`);
           syncLanguageIndicators();
         };
 
@@ -1032,8 +1052,8 @@
             const inferred = detectLikelyLangKey(sample);
             if (inferred !== state.currentSpeechLangKey && sample.split(/\s+/).length >= 2) {
               state.currentSpeechLangKey = inferred;
-              dom.activeLangBadge.textContent = `${LANG_CONFIG[inferred].short} (Auto)`;
-              dom.interimLangTag.textContent = LANG_CONFIG[inferred].short;
+              setTextSafe(dom.activeLangBadge, `${LANG_CONFIG[inferred].short} (Auto)`);
+              setTextSafe(dom.interimLangTag, LANG_CONFIG[inferred].short);
             }
           }
 
@@ -1045,8 +1065,8 @@
               .trim();
             state.runningBufferText = '';
             state.lastInterimText = '';
-            dom.interimBox.classList.add('hidden');
-            dom.interimText.textContent = '';
+            if (dom.interimBox) dom.interimBox.classList.add('hidden');
+            setTextSafe(dom.interimText, '');
             addTranscriptEntry(mergedFinal);
           }
 
@@ -1060,15 +1080,15 @@
 
           if (liveNow) {
             const shortLang = LANG_CONFIG[state.currentSpeechLangKey].short;
-            dom.liveDot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-live-dot';
-            dom.liveStateText.textContent = `Interim Active (${shortLang})`;
-            dom.interimTimestamp.textContent = formatClockHHMMSS();
-            dom.interimLangTag.textContent = shortLang;
-            dom.interimText.textContent = liveNow;
-            dom.interimBox.classList.remove('hidden');
+            setClassNameSafe(dom.liveDot, 'w-2 h-2 rounded-full bg-emerald-500 animate-live-dot');
+            setTextSafe(dom.liveStateText, `Interim Active (${shortLang})`);
+            setTextSafe(dom.interimTimestamp, formatClockHHMMSS());
+            setTextSafe(dom.interimLangTag, shortLang);
+            setTextSafe(dom.interimText, liveNow);
+            if (dom.interimBox) dom.interimBox.classList.remove('hidden');
           } else if (!cleanedFinal) {
-            dom.interimBox.classList.add('hidden');
-            dom.interimText.textContent = '';
+            if (dom.interimBox) dom.interimBox.classList.add('hidden');
+            setTextSafe(dom.interimText, '');
           }
         };
 
@@ -1105,8 +1125,8 @@
               showBanner('Selected language code is not supported by this browser speech engine. Try toggling EN ⇄ TL or typing below.', 'warn');
             }
           } else if (errType === 'no-speech') {
-            dom.liveStateText.textContent = `Listening (${shortLang})`;
-            dom.audioFeedbackText.textContent = 'No speech heard yet — stream stays active; keep talking or check mic mute.';
+            setTextSafe(dom.liveStateText, `Listening (${shortLang})`);
+            setTextSafe(dom.audioFeedbackText, 'No speech heard yet — stream stays active; keep talking or check mic mute.');
             scheduleRecognitionRestart(160);
           } else if (errType === 'audio-capture') {
             showBanner('Audio capture hiccup detected — retrying microphone stream automatically.', 'warn');
@@ -1131,10 +1151,10 @@
           }
 
           if (state.runningBufferText) {
-            dom.interimTimestamp.textContent = formatClockHHMMSS();
-            dom.interimLangTag.textContent = LANG_CONFIG[state.currentSpeechLangKey].short;
-            dom.interimText.textContent = state.runningBufferText;
-            dom.interimBox.classList.remove('hidden');
+            setTextSafe(dom.interimTimestamp, formatClockHHMMSS());
+            setTextSafe(dom.interimLangTag, LANG_CONFIG[state.currentSpeechLangKey].short);
+            setTextSafe(dom.interimText, state.runningBufferText);
+            if (dom.interimBox) dom.interimBox.classList.remove('hidden');
           }
 
           if (state.isListening && !state.userRequestedStop) {
@@ -1172,17 +1192,17 @@
         dom.micToggleBtn.setAttribute('aria-pressed', 'true');
         dom.micToggleBtn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700', 'shadow-indigo-500/25');
         dom.micToggleBtn.classList.add('bg-rose-600', 'hover:bg-rose-700', 'shadow-rose-500/25');
-        dom.micIconStart.classList.add('hidden');
-        dom.micIconStop.classList.remove('hidden');
+        if (dom.micIconStart) dom.micIconStart.classList.add('hidden');
+        if (dom.micIconStop) dom.micIconStop.classList.remove('hidden');
 
-        dom.liveDot.className = 'w-2 h-2 rounded-full bg-rose-500 animate-live-dot';
-        dom.liveStateText.textContent = `Requesting Mic (${LANG_CONFIG[state.currentSpeechLangKey].short})...`;
-        dom.statusSubtitle.textContent = 'Requesting microphone permission (tap Allow if prompted)...';
+        setClassNameSafe(dom.liveDot, 'w-2 h-2 rounded-full bg-rose-500 animate-live-dot');
+        setTextSafe(dom.liveStateText, `Requesting Mic (${LANG_CONFIG[state.currentSpeechLangKey].short})...`);
+        setTextSafe(dom.statusSubtitle, 'Requesting microphone permission (tap Allow if prompted)...');
 
         if (state.timerIntervalId) clearInterval(state.timerIntervalId);
         state.timerIntervalId = setInterval(() => {
           state.elapsedSeconds += 1;
-          dom.elapsedTimer.textContent = formatElapsedMMSS(state.elapsedSeconds);
+          setTextSafe(dom.elapsedTimer, formatElapsedMMSS(state.elapsedSeconds));
         }, 1000);
 
         // 1. Explicitly request getUserMedia() first so phones prompt Allow cleanly
@@ -1216,8 +1236,8 @@
           configureBilingualAutoTimer();
           startRecognitionSafe();
         } else {
-          dom.liveStateText.textContent = 'Unsupported Browser (Manual Mode)';
-          dom.statusSubtitle.textContent = 'Web Speech API unavailable here — waveform is active; type or test lines below.';
+          setTextSafe(dom.liveStateText, 'Unsupported Browser (Manual Mode)');
+          setTextSafe(dom.statusSubtitle, 'Web Speech API unavailable here — waveform is active; type or test lines below.');
           showBanner('Unsupported browser fallback: SpeechRecognition is not supported in this browser. On mobile, try Chrome or Safari, or type lines below.', 'info');
           if (isMobileDevice()) {
             showMobilePermHelp(
@@ -1257,16 +1277,18 @@
         flushInterimToTranscript('stop');
         teardownWebAudio();
 
-        dom.micToggleBtn.setAttribute('aria-pressed', 'false');
-        dom.micToggleBtn.classList.remove('bg-rose-600', 'hover:bg-rose-700', 'shadow-rose-500/25');
-        dom.micToggleBtn.classList.add('bg-indigo-600', 'hover:bg-indigo-700', 'shadow-indigo-500/25');
-        dom.micIconStop.classList.add('hidden');
-        dom.micIconStart.classList.remove('hidden');
+        if (dom.micToggleBtn) {
+          dom.micToggleBtn.setAttribute('aria-pressed', 'false');
+          dom.micToggleBtn.classList.remove('bg-rose-600', 'hover:bg-rose-700', 'shadow-rose-500/25');
+          dom.micToggleBtn.classList.add('bg-indigo-600', 'hover:bg-indigo-700', 'shadow-indigo-500/25');
+        }
+        if (dom.micIconStop) dom.micIconStop.classList.add('hidden');
+        if (dom.micIconStart) dom.micIconStart.classList.remove('hidden');
 
-        dom.liveDot.className = 'w-2 h-2 rounded-full bg-slate-300';
-        dom.liveStateText.textContent = 'Mic Off';
-        dom.statusSubtitle.textContent = 'Session paused — click the mic button anytime to resume live EN/TL transcription';
-        dom.audioFeedbackText.textContent = 'Microphone is off.';
+        setClassNameSafe(dom.liveDot, 'w-2 h-2 rounded-full bg-slate-300');
+        setTextSafe(dom.liveStateText, 'Mic Off');
+        setTextSafe(dom.statusSubtitle, 'Session paused — click the mic button anytime to resume live EN/TL transcription');
+        setTextSafe(dom.audioFeedbackText, 'Microphone is off.');
       }
 
       // =========================================================================

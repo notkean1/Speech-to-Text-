@@ -287,6 +287,49 @@
             Dismiss
           </button>
         </div>
+
+        <!-- Mobile & GitHub Pages Microphone Permission & Help Box -->
+        <div
+          id="mobilePermHelpBox"
+          role="region"
+          aria-label="Mobile and GitHub Pages Microphone Help"
+          class="hidden mt-3.5 p-3.5 sm:p-4 rounded-xl bg-slate-50/95 border border-slate-200/90 text-xs sm:text-sm text-slate-700 space-y-2.5"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 font-semibold text-xs">i</span>
+              <h3 id="mobilePermTitle" class="font-semibold text-slate-900 text-xs sm:text-sm">
+                Microphone &amp; GitHub Pages Setup (iPhone / Android)
+              </h3>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                id="retryPermBtn"
+                type="button"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors cursor-pointer"
+              >
+                Retry Permission
+              </button>
+              <button
+                id="hidePermHelpBtn"
+                type="button"
+                class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition-colors cursor-pointer"
+              >
+                Hide
+              </button>
+            </div>
+          </div>
+
+          <p id="mobilePermSummary" class="text-xs text-slate-600 leading-relaxed">
+            Tap the mic button so your browser prompts <strong>Allow</strong> for the microphone. On GitHub Pages, make sure you open the <strong>https://</strong> URL and allow microphone access in your browser/phone settings.
+          </p>
+
+          <ul class="space-y-1.5 text-xs text-slate-600 list-disc pl-4 leading-relaxed">
+            <li><strong>GitHub Pages (HTTPS):</strong> Always open your <code class="font-mono text-[11px] bg-white px-1 py-0.5 rounded border border-slate-200">https://</code> GitHub Pages link (not plain <code class="font-mono text-[11px] bg-white px-1 py-0.5 rounded border border-slate-200">http://</code>).</li>
+            <li><strong>iPhone (Safari):</strong> Tap <strong>aA / Page Settings</strong> in the address bar &rarr; <strong>Website Settings</strong> &rarr; <strong>Microphone</strong> &rarr; <strong>Allow</strong>, and check <strong>Settings &gt; Safari &gt; Microphone</strong> is ON. Note: iOS Safari may have limited Tagalog (<code class="font-mono text-[11px]">fil-PH</code>/<code class="font-mono text-[11px]">tl-PH</code>) speech recognition support—try <strong>EN ⇄ TL</strong> or test in Chrome/Android if Tagalog speech engine is unavailable on your iOS version.</li>
+            <li><strong>Android (Chrome):</strong> Tap the <strong>tune / lock / info icon</strong> next to the URL &rarr; <strong>Permissions</strong> &rarr; <strong>Microphone</strong> &rarr; <strong>Allow</strong>, and check <strong>Android Settings &gt; Apps &gt; Chrome &gt; Permissions &gt; Microphone</strong>.</li>
+          </ul>
+        </div>
       </section>
 
       <!-- Live Transcript Feed -->
@@ -423,15 +466,15 @@
         activeLangBadge: document.getElementById('activeLangBadge'),
         waveformBars: document.getElementById('waveformBars'),
         elapsedTimer: document.getElementById('elapsedTimer'),
-        liveDot: document.getElementById('liveDot'),
-        liveStateText: document.getElementById('liveStateText'),
-        statusSubtitle: document.getElementById('statusSubtitle'),
-        dbReadout: document.getElementById('dbReadout'),
-        volumeMeterFill: document.getElementById('volumeMeterFill'),
         audioFeedbackText: document.getElementById('audioFeedbackText'),
         feedbackBanner: document.getElementById('feedbackBanner'),
         feedbackBannerText: document.getElementById('feedbackBannerText'),
         dismissBannerBtn: document.getElementById('dismissBannerBtn'),
+        mobilePermHelpBox: document.getElementById('mobilePermHelpBox'),
+        mobilePermTitle: document.getElementById('mobilePermTitle'),
+        mobilePermSummary: document.getElementById('mobilePermSummary'),
+        retryPermBtn: document.getElementById('retryPermBtn'),
+        hidePermHelpBtn: document.getElementById('hidePermHelpBtn'),
         langSelect: document.getElementById('langSelect'),
         copyBtn: document.getElementById('copyBtn'),
         copyBtnLabel: document.getElementById('copyBtnLabel'),
@@ -655,6 +698,60 @@
 
       function hideBanner() {
         dom.feedbackBanner.classList.add('hidden');
+      }
+
+      /**
+       * Detects mobile user agents (iPhone/iPad/Android) for helpful context.
+       */
+      function isMobileDevice() {
+        const ua = navigator.userAgent || '';
+        return /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+      }
+
+      /**
+       * Checks whether the current origin is secure or localhost (required by getUserMedia).
+       */
+      function isSecureOrLocalContext() {
+        if (window.isSecureContext) return true;
+        const host = window.location.hostname || '';
+        return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+      }
+
+      /**
+       * Displays the inline Mobile & GitHub Pages permission guide box.
+       */
+      function showMobilePermHelp(customSummary = '', customTitle = '') {
+        if (customTitle) {
+          dom.mobilePermTitle.textContent = customTitle;
+        }
+        if (customSummary) {
+          dom.mobilePermSummary.textContent = customSummary;
+        }
+        dom.mobilePermHelpBox.classList.remove('hidden');
+      }
+
+      function hideMobilePermHelp() {
+        dom.mobilePermHelpBox.classList.add('hidden');
+      }
+
+      /**
+       * Translates mic/getUserMedia errors into clear mobile & GitHub Pages guidance.
+       */
+      function formatMicPermissionError(err) {
+        const name = err && err.name ? String(err.name) : '';
+        if (!isSecureOrLocalContext()) {
+          return 'Microphone requires HTTPS on GitHub Pages (or localhost). Open your https:// GitHub Pages URL and tap Retry Permission.';
+        }
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+          return 'Microphone permission was denied. Tap Allow when prompted, or enable Microphone in your browser/phone settings and tap Retry Permission.';
+        }
+        if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+          return 'No microphone was detected on this device. Check your phone/headset mic and tap Retry Permission.';
+        }
+        if (name === 'NotReadableError' || name === 'TrackStartError') {
+          return 'Microphone is currently busy or blocked by another app. Close other mic/call apps and tap Retry Permission.';
+        }
+        return `${err && err.message ? err.message : 'Unable to access microphone.'} Tap Retry Permission or use the quick-add box below.`;
       }
 
       // =========================================================================
@@ -990,8 +1087,15 @@
           }
 
           if (errType === 'not-allowed' || errType === 'service-not-allowed') {
-            showBanner('Microphone permission was denied. Allow mic access in your browser or use the quick-add box below.', 'error');
-            stopLiveSession(false);
+            const msg = isMobileDevice()
+              ? 'Microphone permission was denied on your phone. Check browser & phone Microphone permissions, then tap Retry Permission.'
+              : 'Microphone permission was denied. Allow mic access in your browser or use the quick-add box below.';
+            showBanner(msg, 'error');
+            showMobilePermHelp(
+              'Speech or microphone access was blocked. Allow Microphone in Safari/Chrome and phone Settings, then tap Retry Permission.',
+              'Permission Denied — Action Needed'
+            );
+            stopLiveSession();
           } else if (errType === 'language-not-supported') {
             if (state.currentSpeechLangKey === 'tl' && !state.useTagalogFallbackLocale) {
               state.useTagalogFallbackLocale = true;
@@ -1051,6 +1155,15 @@
         if (state.isListening) return;
 
         hideBanner();
+
+        // Check secure context early on GitHub Pages / mobile
+        if (!isSecureOrLocalContext()) {
+          const secMsg = 'This page is not running over HTTPS. GitHub Pages uses HTTPS—please open the https:// address so the phone can prompt for microphone access.';
+          showBanner(secMsg, 'warn');
+          showMobilePermHelp(secMsg, 'HTTPS Required for Microphone');
+          return;
+        }
+
         state.sessionGeneration += 1;
         state.userRequestedStop = false;
         state.isListening = true;
@@ -1063,8 +1176,8 @@
         dom.micIconStop.classList.remove('hidden');
 
         dom.liveDot.className = 'w-2 h-2 rounded-full bg-rose-500 animate-live-dot';
-        dom.liveStateText.textContent = `Starting (${LANG_CONFIG[state.currentSpeechLangKey].short})...`;
-        dom.statusSubtitle.textContent = 'Connecting microphone and live EN/TL speech stream...';
+        dom.liveStateText.textContent = `Requesting Mic (${LANG_CONFIG[state.currentSpeechLangKey].short})...`;
+        dom.statusSubtitle.textContent = 'Requesting microphone permission (tap Allow if prompted)...';
 
         if (state.timerIntervalId) clearInterval(state.timerIntervalId);
         state.timerIntervalId = setInterval(() => {
@@ -1072,12 +1185,29 @@
           dom.elapsedTimer.textContent = formatElapsedMMSS(state.elapsedSeconds);
         }, 1000);
 
+        // 1. Explicitly request getUserMedia() first so phones prompt Allow cleanly
+        let micReady = false;
         try {
           await setupWebAudio();
+          micReady = true;
+          hideMobilePermHelp();
         } catch (audioErr) {
-          showBanner(`${audioErr.message} You can still test live text using the quick-add box below.`, 'warn');
+          const friendlyMsg = formatMicPermissionError(audioErr);
+          showBanner(friendlyMsg, 'error');
+          showMobilePermHelp(
+            friendlyMsg,
+            'Microphone Permission / Setup Help'
+          );
+          stopLiveSession();
+          return;
         }
 
+        if (!micReady) {
+          stopLiveSession();
+          return;
+        }
+
+        // 2. Start Web Speech API live transcription after mic permission succeeds
         if (!state.recognition) {
           state.recognition = initSpeechRecognition();
         }
@@ -1088,7 +1218,13 @@
         } else {
           dom.liveStateText.textContent = 'Unsupported Browser (Manual Mode)';
           dom.statusSubtitle.textContent = 'Web Speech API unavailable here — waveform is active; type or test lines below.';
-          showBanner('Unsupported browser fallback: SpeechRecognition is not supported in this browser. Use Chrome/Edge for live mic speech, or type lines below to test the transcript and summary.', 'info');
+          showBanner('Unsupported browser fallback: SpeechRecognition is not supported in this browser. On mobile, try Chrome or Safari, or type lines below.', 'info');
+          if (isMobileDevice()) {
+            showMobilePermHelp(
+              'Your mobile browser does not expose built-in Web Speech API for this page. Waveform is still active—use the quick-add box below or test on Chrome/Android or Safari.',
+              'Mobile Speech Recognition Note'
+            );
+          }
         }
       }
 
@@ -1430,6 +1566,12 @@
       dom.exportBtn.addEventListener('click', handleExportTxt);
       dom.clearBtn.addEventListener('click', handleResetAll);
       dom.dismissBannerBtn.addEventListener('click', hideBanner);
+      dom.hidePermHelpBtn.addEventListener('click', hideMobilePermHelp);
+      dom.retryPermBtn.addEventListener('click', async () => {
+        hideBanner();
+        stopLiveSession();
+        await startLiveSession();
+      });
 
       window.addEventListener('resize', () => {
         buildWaveformBars();
@@ -1442,6 +1584,12 @@
       // Initial setup
       buildWaveformBars();
       syncLanguageIndicators();
+      if (isMobileDevice() && !isSecureOrLocalContext()) {
+        showMobilePermHelp(
+          'Open this GitHub Pages site over HTTPS (https://) so iPhone/Android can prompt for microphone access.',
+          'GitHub Pages HTTPS Check'
+        );
+      }
       renderTranscript();
       updateLiveSummary();
     })();

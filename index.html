@@ -1,0 +1,1450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Speech-to-Text Transcript Studio — Speaker 1</title>
+  <!-- Load Inter font and Tailwind CSS for clean layout and responsive utilities -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          },
+          boxShadow: {
+            card: '0 8px 30px rgba(15, 23, 42, 0.05)',
+            soft: '0 2px 10px rgba(15, 23, 42, 0.04)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Base typography & smooth scrollbar styling */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f4f6fb;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Custom subtle scrollbar for the transcript feed */
+    .transcript-scroll::-webkit-scrollbar {
+      width: 7px;
+    }
+    .transcript-scroll::-webkit-scrollbar-track {
+      background: #f8fafc;
+      border-radius: 9999px;
+    }
+    .transcript-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .transcript-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Smooth pulse animation for active listening dot */
+    @keyframes livePulse {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+      50% {
+        transform: scale(1.2);
+        opacity: 0.65;
+      }
+    }
+    .animate-live-dot {
+      animation: livePulse 1.4s ease-in-out infinite;
+    }
+
+    /* Only individual waveform bars animate height & color; outer containers stay stationary */
+    .wave-bar {
+      transition: height 90ms ease-out, background-color 180ms ease;
+      will-change: height;
+    }
+
+    /* Keep all outer cards, containers, transcript rows, and buttons still without shake/bounce */
+    .steady-studio,
+    .steady-studio * {
+      animation-name: none !important;
+    }
+    .steady-studio .animate-live-dot {
+      animation-name: livePulse !important;
+    }
+    .steady-studio button:active {
+      transform: none !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen py-5 px-3 sm:py-8 sm:px-6 steady-studio">
+  <!-- Main Centered Application Shell -->
+  <div class="max-w-4xl mx-auto space-y-5">
+
+    <!-- Top Action & Status Header -->
+    <header class="bg-white border border-slate-200/80 rounded-2xl shadow-soft px-4 py-3.5 sm:px-6 sm:py-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
+          <!-- Mic Icon -->
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-semibold text-slate-900 tracking-tight truncate">
+              Live Speech-to-Text Studio
+            </h1>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200/70">
+              Speaker 1 • Live
+            </span>
+          </div>
+          <p id="statusSubtitle" class="text-xs sm:text-sm text-slate-500 truncate">
+            Turn on the mic to start live transcription (English / Tagalog ready)
+          </p>
+        </div>
+      </div>
+
+      <!-- Language & Utility Actions -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- English (en-US) and Tagalog (fil-PH / tl-PH) Controls -->
+        <div class="inline-flex items-center bg-slate-50 border border-slate-200 rounded-xl p-0.5" role="group" aria-label="English and Tagalog language controls">
+          <button
+            id="quickLangToggleBtn"
+            type="button"
+            title="Instant 1-click switch between English (en-US) and Tagalog (fil-PH) — Shortcut: Alt+L"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 border border-slate-200/80 shadow-2xs hover:bg-indigo-50/60 transition-colors cursor-pointer"
+          >
+            <span id="activeLangBadge">EN (Lock)</span>
+            <span class="text-[11px] text-slate-400 font-normal">⇄ TL</span>
+          </button>
+
+          <label for="langSelect" class="sr-only">Language Mode (English or Tagalog)</label>
+          <select
+            id="langSelect"
+            title="Select English, Tagalog, or Bilingual Auto-Switch"
+            class="text-xs sm:text-sm font-medium bg-transparent text-slate-700 pl-2 pr-1.5 py-1.5 focus:outline-none cursor-pointer"
+          >
+            <option value="en-US" selected>English (en-US)</option>
+            <option value="fil-PH">Tagalog (fil-PH)</option>
+            <option value="auto-bilingual">Bilingual Auto (EN / TL)</option>
+          </select>
+        </div>
+
+        <button
+          id="copyBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition-colors cursor-pointer"
+          title="Copy full transcript"
+        >
+          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          <span id="copyBtnLabel">Copy</span>
+        </button>
+
+        <button
+          id="exportBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition-colors cursor-pointer"
+          title="Export transcript as .txt"
+        >
+          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <span>.TXT</span>
+        </button>
+
+        <button
+          id="clearBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 hover:border-rose-200 transition-colors cursor-pointer"
+          title="Clear transcript and reset timer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          <span>Reset</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Studio Card -->
+    <main class="bg-white border border-slate-200/80 rounded-2xl shadow-card overflow-hidden">
+
+      <!-- Top Waveform & Live Audio Feedback Bar (Locked height so outer containers never move) -->
+      <section aria-label="Live Microphone Waveform and Audio Feedback" class="p-4 sm:p-6 bg-gradient-to-b from-slate-50/90 to-white border-b border-slate-200/70">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+
+          <!-- Prominent Mic / Live Toggle Button -->
+          <button
+            id="micToggleBtn"
+            type="button"
+            aria-pressed="false"
+            class="relative w-14 h-14 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-500/25 flex items-center justify-center shrink-0 transition-colors cursor-pointer focus:outline-none focus:ring-4 focus:ring-indigo-500/30 self-start sm:self-center"
+            title="Start / Stop Live Microphone Transcription"
+          >
+            <!-- Mic Icon (shown when stopped) -->
+            <svg id="micIconStart" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+            </svg>
+            <!-- Stop / Active Square Icon (shown when listening) -->
+            <svg id="micIconStop" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="6" y="6" width="12" height="12" rx="2.5" />
+            </svg>
+          </button>
+
+          <!-- Center Locked Waveform Box + Controls -->
+          <div class="flex-1 min-w-0">
+            <div
+              id="waveformContainer"
+              class="relative flex items-center h-16 max-h-16 overflow-hidden px-1 select-none"
+            >
+              <!-- Bars rendered dynamically via JS inside fixed-height container -->
+              <div id="waveformBars" class="w-full h-14 max-h-14 overflow-hidden flex items-center justify-between gap-[3px]"></div>
+              <!-- Vertical Playhead / Live Cursor Line -->
+              <div
+                id="waveCursor"
+                class="hidden sm:flex flex-col items-center justify-between h-16 w-3 absolute left-[48%] -translate-x-1/2 pointer-events-none"
+              >
+                <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 shadow-sm"></span>
+                <span class="w-[2px] flex-1 bg-indigo-500/70"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 shadow-sm"></span>
+              </div>
+            </div>
+
+            <!-- Elapsed Timer & Mic Gain Controls -->
+            <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 font-medium tabular-nums">
+              <div class="flex items-center gap-2.5">
+                <span id="elapsedTimer" class="text-slate-700 font-semibold">00:00</span>
+                <span class="text-slate-300">•</span>
+                <span id="liveStateBadge" class="inline-flex items-center gap-1.5 text-slate-500">
+                  <span id="liveDot" class="w-2 h-2 rounded-full bg-slate-300"></span>
+                  <span id="liveStateText">Mic Off</span>
+                </span>
+              </div>
+
+              <!-- Mic Sensitivity / Gain Multiplier (0.8x, 1.0x, 1.2x, 1.5x) -->
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] uppercase tracking-wider text-slate-400 mr-0.5">Gain:</span>
+                <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200/80" role="group" aria-label="Microphone sensitivity multiplier">
+                  <button type="button" data-gain="0.8" class="gain-btn px-2 py-0.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer">0.8x</button>
+                  <button type="button" data-gain="1.0" class="gain-btn px-2 py-0.5 rounded-lg text-xs font-semibold bg-white text-indigo-600 shadow-xs transition-colors cursor-pointer">1.0x</button>
+                  <button type="button" data-gain="1.2" class="gain-btn px-2 py-0.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer">1.2x</button>
+                  <button type="button" data-gain="1.5" class="gain-btn px-2 py-0.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer">1.5x</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Audio Level & Noise / Feedback Meter (Fixed width & height) -->
+          <div class="sm:w-48 h-[106px] overflow-hidden bg-slate-50/90 border border-slate-200/80 rounded-xl p-3 shrink-0 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span class="font-medium text-slate-600">Input Level</span>
+                <span id="dbReadout" class="font-semibold text-slate-800 tabular-nums">0%</span>
+              </div>
+              <!-- Level Bar Track -->
+              <div class="w-full h-2.5 bg-slate-200/90 rounded-full overflow-hidden">
+                <div id="volumeMeterFill" class="h-full w-0 rounded-full bg-indigo-500 transition-all duration-75"></div>
+              </div>
+            </div>
+            <!-- Smart Audio Feedback Message -->
+            <p id="audioFeedbackText" class="text-[11px] leading-snug text-slate-500 line-clamp-2">
+              Ready — click the mic button to check input &amp; start speaking.
+            </p>
+          </div>
+        </div>
+
+        <!-- Inline Alert / Feedback Banner (No alert() popups ever used) -->
+        <div
+          id="feedbackBanner"
+          role="status"
+          class="hidden mt-3.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm flex items-start justify-between gap-3 border"
+        >
+          <span id="feedbackBannerText" class="leading-relaxed"></span>
+          <button
+            id="dismissBannerBtn"
+            type="button"
+            class="text-xs font-semibold underline opacity-80 hover:opacity-100 shrink-0 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      </section>
+
+      <!-- Live Transcript Feed -->
+      <section aria-label="Live Transcript" class="p-4 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-sm font-semibold text-slate-800">Transcript</h2>
+            <span id="entryCountBadge" class="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+              0 lines
+            </span>
+            <span id="bilingualModeNote" class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200/70 px-2 py-0.5 rounded-full">
+              1 active language per speech stream • Tap <strong class="font-semibold text-slate-700">EN ⇄ TL</strong> or <kbd class="font-mono text-[10px]">Alt+L</kbd> anytime
+            </span>
+          </div>
+          <span class="text-xs text-slate-400">
+            Click any line to edit • Auto-scrolls live
+          </span>
+        </div>
+
+        <!-- Scrollable Entries Container -->
+        <div
+          id="transcriptList"
+          class="transcript-scroll h-[360px] overflow-y-auto divide-y divide-slate-100 pr-1"
+        >
+          <!-- Empty State Placeholder -->
+          <div id="emptyTranscriptState" class="py-12 px-4 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center mx-auto mb-3">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 8h10M7 12h6m-6 4h8M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <p class="text-sm font-medium text-slate-700">No live transcript yet</p>
+            <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+              Press the blue microphone button above and start talking in <span class="font-semibold text-slate-700">English</span> or <span class="font-semibold text-slate-700">Tagalog</span>. Every word appears right away for <span class="font-semibold text-indigo-600">Speaker 1</span>.
+            </p>
+          </div>
+        </div>
+
+        <!-- Dedicated In-Flow Live "Speaking Right Now" Interim Line (fixed min-height prevents vertical jump) -->
+        <div
+          id="interimBox"
+          aria-live="polite"
+          class="hidden mt-3 min-h-[76px] px-4 py-3 rounded-xl bg-indigo-50/80 border border-indigo-200/90 flex flex-col sm:flex-row sm:items-start gap-1.5 sm:gap-5 shadow-2xs transition-colors"
+        >
+          <span class="text-xs font-mono text-slate-400 pt-0.5 shrink-0 tabular-nums" id="interimTimestamp">00:00:00</span>
+          <div class="flex items-center gap-1.5 w-28 shrink-0">
+            <span class="text-xs sm:text-sm font-semibold text-indigo-600">Speaker 1</span>
+            <span id="interimLangTag" class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">EN</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2 mb-0.5">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-indigo-600 inline-flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-live-dot"></span>
+                Speaking right now (live interim)
+              </span>
+              <button
+                id="commitInterimNowBtn"
+                type="button"
+                title="Lock current spoken words into a transcript line now"
+                class="text-[11px] font-medium text-indigo-700 hover:text-indigo-900 underline cursor-pointer"
+              >
+                Lock line
+              </button>
+            </div>
+            <p id="interimText" class="text-sm text-indigo-950 italic leading-relaxed break-words"></p>
+          </div>
+        </div>
+
+        <!-- Fallback / Manual Quick-Add Box -->
+        <div id="fallbackComposer" class="mt-4 pt-3.5 border-t border-slate-100">
+          <form id="manualAddForm" class="flex flex-col sm:flex-row gap-2">
+            <input
+              id="manualTextInput"
+              type="text"
+              placeholder="Type or paste speech text here if testing without a mic..."
+              class="flex-1 text-xs sm:text-sm bg-slate-50 focus:bg-white text-slate-800 placeholder-slate-400 border border-slate-200 rounded-xl px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 transition-colors"
+            />
+            <button
+              type="submit"
+              class="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-900 text-white transition-colors shrink-0 cursor-pointer"
+            >
+              Add Line as Speaker 1
+            </button>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Live Summary & Key Takeaways Card -->
+    <section aria-label="Live Summary and Key Points" class="bg-white border border-slate-200/80 rounded-2xl shadow-card p-5 sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <div class="flex items-center gap-2">
+          <!-- Sparkles Icon -->
+          <span class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2L14.3 8.7L21 11L14.3 13.3L12 20L9.7 13.3L3 11L9.7 8.7L12 2Z" />
+              <path d="M19 16L20 18.8L22.8 19.8L20 20.8L19 23.6L18 20.8L15.2 19.8L18 18.8L19 16Z" />
+            </svg>
+          </span>
+          <h2 class="text-base font-semibold text-slate-900">Live Summary</h2>
+        </div>
+
+        <!-- Live Metrics -->
+        <div class="flex items-center gap-3 text-xs text-slate-500 font-medium tabular-nums">
+          <span id="wordCountMetric">0 words</span>
+          <span class="text-slate-300">•</span>
+          <span id="lineCountMetric">0 entries</span>
+        </div>
+      </div>
+
+      <!-- Key Takeaways List -->
+      <ul id="summaryBullets" class="space-y-2.5 text-sm text-slate-700 min-h-[56px]">
+        <li class="flex items-start gap-2.5 text-slate-400">
+          <span class="mt-0.5 w-4 h-4 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center shrink-0 text-[10px]">✓</span>
+          <span>Key takeaways and main points from Speaker 1 will automatically appear here as you speak.</span>
+        </li>
+      </ul>
+    </section>
+
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. DOM REFERENCES & APPLICATION STATE
+      // =========================================================================
+      const dom = {
+        micToggleBtn: document.getElementById('micToggleBtn'),
+        micIconStart: document.getElementById('micIconStart'),
+        micIconStop: document.getElementById('micIconStop'),
+        quickLangToggleBtn: document.getElementById('quickLangToggleBtn'),
+        activeLangBadge: document.getElementById('activeLangBadge'),
+        waveformBars: document.getElementById('waveformBars'),
+        elapsedTimer: document.getElementById('elapsedTimer'),
+        liveDot: document.getElementById('liveDot'),
+        liveStateText: document.getElementById('liveStateText'),
+        statusSubtitle: document.getElementById('statusSubtitle'),
+        dbReadout: document.getElementById('dbReadout'),
+        volumeMeterFill: document.getElementById('volumeMeterFill'),
+        audioFeedbackText: document.getElementById('audioFeedbackText'),
+        feedbackBanner: document.getElementById('feedbackBanner'),
+        feedbackBannerText: document.getElementById('feedbackBannerText'),
+        dismissBannerBtn: document.getElementById('dismissBannerBtn'),
+        langSelect: document.getElementById('langSelect'),
+        copyBtn: document.getElementById('copyBtn'),
+        copyBtnLabel: document.getElementById('copyBtnLabel'),
+        exportBtn: document.getElementById('exportBtn'),
+        clearBtn: document.getElementById('clearBtn'),
+        transcriptList: document.getElementById('transcriptList'),
+        emptyTranscriptState: document.getElementById('emptyTranscriptState'),
+        entryCountBadge: document.getElementById('entryCountBadge'),
+        interimBox: document.getElementById('interimBox'),
+        interimTimestamp: document.getElementById('interimTimestamp'),
+        interimLangTag: document.getElementById('interimLangTag'),
+        interimText: document.getElementById('interimText'),
+        commitInterimNowBtn: document.getElementById('commitInterimNowBtn'),
+        manualAddForm: document.getElementById('manualAddForm'),
+        manualTextInput: document.getElementById('manualTextInput'),
+        summaryBullets: document.getElementById('summaryBullets'),
+        wordCountMetric: document.getElementById('wordCountMetric'),
+        lineCountMetric: document.getElementById('lineCountMetric'),
+        gainButtons: Array.from(document.querySelectorAll('.gain-btn')),
+      };
+
+      // Strictly 2 languages supported: English ('en-US') and Tagalog ('fil-PH' with 'tl-PH' fallback)
+      const LANG_CONFIG = {
+        en: { code: 'en-US', short: 'EN', label: 'English' },
+        tl: { primary: 'fil-PH', fallback: 'tl-PH', short: 'TL', label: 'Tagalog' },
+      };
+
+      const state = {
+        isListening: false,
+        userRequestedStop: false,
+        micGain: 1.0,
+        elapsedSeconds: 0,
+        timerIntervalId: null,
+        entries: [], // { id, timestamp, text, langShort }
+        activeEntryId: null,
+
+        // Language mode state: 'en-US' | 'fil-PH' | 'auto-bilingual'
+        langMode: 'en-US',
+        currentSpeechLangKey: 'en', // 'en' or 'tl'
+        useTagalogFallbackLocale: false,
+        bilingualAlternateTimerId: null,
+        lastInterimText: '',
+        runningBufferText: '', // Preserves unspoken/uncommitted words across engine restarts
+
+        // Web Audio API nodes for real-time waveform & noise/level feedback
+        audioContext: null,
+        analyser: null,
+        mediaStream: null,
+        sourceNode: null,
+        gainNode: null,
+        rafId: null,
+        barCount: 56,
+        barElements: [],
+
+        // Web Speech API instance & resilient restart guards
+        recognition: null,
+        speechSupported: false,
+        isRecognitionRunning: false,
+        restartTimerId: null,
+        restartAttempts: 0,
+        sessionGeneration: 0,
+      };
+
+      // =========================================================================
+      // 2. LANGUAGE & TAGALOG HEURISTIC HELPERS (EN / TL ONLY)
+      // =========================================================================
+
+      const TAGALOG_MARKERS = new Set([
+        'ang', 'ng', 'mga', 'sa', 'na', 'at', 'ay', 'ko', 'mo', 'niya', 'namin',
+        'natin', 'nila', 'ako', 'ikaw', 'siya', 'kami', 'tayo', 'sila', 'ito',
+        'iyan', 'iyon', 'doon', 'dito', 'pa', 'rin', 'din', 'lang', 'lamang',
+        'po', 'opo', 'hindi', 'oo', 'wala', 'may', 'mayroon', 'para', 'kasi',
+        'kaya', 'pero', 'tapos', 'ganoon', 'ganito', 'ba', 'naman', 'talaga',
+        'gusto', 'pwede', 'puwede', 'sabi', 'sinabi', 'nagsasalita', 'nakikinig'
+      ]);
+
+      /**
+       * Resolves the BCP-47 locale string for the active 'en' or 'tl' key.
+       */
+      function getEffectiveLangCode(key = state.currentSpeechLangKey) {
+        if (key === 'tl') {
+          return state.useTagalogFallbackLocale ? LANG_CONFIG.tl.fallback : LANG_CONFIG.tl.primary;
+        }
+        return LANG_CONFIG.en.code;
+      }
+
+      /**
+       * Light heuristic to detect if spoken text looks strongly Tagalog vs English
+       * when Bilingual Auto-Switch mode is active.
+       */
+      function detectLikelyLangKey(text) {
+        const words = String(text || '')
+          .toLowerCase()
+          .replace(/[^a-z\s]/g, ' ')
+          .split(/\s+/)
+          .filter(Boolean);
+
+        if (words.length === 0) return state.currentSpeechLangKey;
+
+        let tlScore = 0;
+        for (const w of words) {
+          if (TAGALOG_MARKERS.has(w)) tlScore += 1;
+        }
+
+        if (tlScore >= 2 || (words.length <= 4 && tlScore >= 1)) {
+          return 'tl';
+        }
+        return 'en';
+      }
+
+      /**
+       * Syncs header badge, interim badge, and status copy for active EN/TL state.
+       */
+      function syncLanguageIndicators(customStatus = '') {
+        const activeMeta = LANG_CONFIG[state.currentSpeechLangKey] || LANG_CONFIG.en;
+        const modePrefix = state.langMode === 'auto-bilingual' ? 'Auto' : 'Lock';
+        dom.activeLangBadge.textContent = `${activeMeta.short} (${modePrefix})`;
+        dom.interimLangTag.textContent = activeMeta.short;
+
+        if (customStatus) {
+          dom.statusSubtitle.textContent = customStatus;
+        } else if (state.isListening) {
+          dom.statusSubtitle.textContent =
+            state.langMode === 'auto-bilingual'
+              ? `Bilingual Auto active — currently listening in ${activeMeta.label} (${getEffectiveLangCode()}). Click EN ⇄ TL or press Alt+L anytime.`
+              : `Listening in ${activeMeta.label} (${getEffectiveLangCode()}). Click EN ⇄ TL or press Alt+L to switch anytime.`;
+        } else {
+          dom.statusSubtitle.textContent = `Ready in ${activeMeta.label} (${getEffectiveLangCode()}) — click mic to start live EN/TL transcription`;
+        }
+      }
+
+      /**
+       * Switches active recognition language between English ('en') and Tagalog ('tl')
+       * smoothly without dropping existing transcript lines or unspoken buffer.
+       */
+      function switchLanguageKey(targetKey, reason = 'manual') {
+        const nextKey = targetKey === 'tl' ? 'tl' : 'en';
+        const changed = state.currentSpeechLangKey !== nextKey;
+        state.currentSpeechLangKey = nextKey;
+
+        // Flush any pending interim text so it is not lost when reconfiguring language
+        flushInterimToTranscript('lang-switch');
+
+        syncLanguageIndicators();
+
+        if (state.isListening && state.recognition && changed) {
+          clearScheduledRestart();
+          try {
+            state.recognition.lang = getEffectiveLangCode(nextKey);
+            if (state.isRecognitionRunning) {
+              state.recognition.stop(); // onend will immediately restart with new lang
+            } else {
+              startRecognitionSafe();
+            }
+          } catch (_) {
+            scheduleRecognitionRestart(120);
+          }
+          if (reason === 'manual') {
+            showBanner(`Switched active speech language to ${LANG_CONFIG[nextKey].label} (${getEffectiveLangCode(nextKey)}).`, 'info');
+          }
+        }
+      }
+
+      function toggleEnTlQuick() {
+        const nextKey = state.currentSpeechLangKey === 'en' ? 'tl' : 'en';
+        switchLanguageKey(nextKey, 'manual');
+      }
+
+      function clearBilingualAutoTimer() {
+        if (state.bilingualAlternateTimerId) {
+          clearInterval(state.bilingualAlternateTimerId);
+          state.bilingualAlternateTimerId = null;
+        }
+      }
+
+      /**
+       * Optional Bilingual Auto mode: periodically alternates between EN and TL
+       * during quiet pauses so both languages get sampled continuously.
+       */
+      function configureBilingualAutoTimer() {
+        clearBilingualAutoTimer();
+        if (!state.isListening || state.langMode !== 'auto-bilingual') return;
+
+        state.bilingualAlternateTimerId = setInterval(() => {
+          if (!state.isListening || state.langMode !== 'auto-bilingual') return;
+          if (!state.lastInterimText && !state.runningBufferText) {
+            const nextKey = state.currentSpeechLangKey === 'en' ? 'tl' : 'en';
+            switchLanguageKey(nextKey, 'auto');
+          }
+        }, 7500);
+      }
+
+      // =========================================================================
+      // 3. UTILITY & FORMATTING HELPERS
+      // =========================================================================
+
+      function formatElapsedMMSS(totalSec) {
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      }
+
+      function formatClockHHMMSS(date = new Date()) {
+        const hh = String(date.getHours()).padStart(2, '0');
+        const mm = String(date.getMinutes()).padStart(2, '0');
+        const ss = String(date.getSeconds()).padStart(2, '0');
+        return `${hh}:${mm}:${ss}`;
+      }
+
+      function showBanner(message, tone = 'info') {
+        const palette = {
+          info: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+          warn: 'bg-amber-50 text-amber-900 border-amber-200',
+          error: 'bg-rose-50 text-rose-800 border-rose-200',
+          success: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        };
+        dom.feedbackBanner.className = `mt-3.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm flex items-start justify-between gap-3 border ${palette[tone] || palette.info}`;
+        dom.feedbackBannerText.textContent = message;
+        dom.feedbackBanner.classList.remove('hidden');
+      }
+
+      function hideBanner() {
+        dom.feedbackBanner.classList.add('hidden');
+      }
+
+      // =========================================================================
+      // 4. WAVEFORM VISUALIZER & WEB AUDIO API FEEDBACK
+      // =========================================================================
+
+      function buildWaveformBars() {
+        dom.waveformBars.innerHTML = '';
+        state.barElements = [];
+
+        const isMobile = window.innerWidth < 640;
+        state.barCount = isMobile ? 34 : 62;
+
+        for (let i = 0; i < state.barCount; i++) {
+          const bar = document.createElement('span');
+          const normalizedPos = (i / Math.max(1, state.barCount - 1)) * 2 - 1;
+          const envelope = Math.max(0.2, 1 - 0.55 * Math.pow(normalizedPos, 2));
+          const idleHeight = Math.round(8 + envelope * 20);
+
+          bar.className = 'wave-bar flex-1 rounded-full bg-slate-300/90';
+          bar.style.height = `${idleHeight}px`;
+          bar.dataset.idleHeight = String(idleHeight);
+          dom.waveformBars.appendChild(bar);
+          state.barElements.push(bar);
+        }
+      }
+
+      function resetWaveformBars() {
+        state.barElements.forEach((bar) => {
+          const idle = Number(bar.dataset.idleHeight || 12);
+          bar.style.height = `${idle}px`;
+          bar.classList.remove('bg-indigo-500', 'bg-amber-500', 'bg-rose-500');
+          bar.classList.add('bg-slate-300/90');
+        });
+        dom.volumeMeterFill.style.width = '0%';
+        dom.dbReadout.textContent = '0%';
+      }
+
+      async function setupWebAudio() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Microphone access (getUserMedia) is not supported in this browser.');
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+          video: false,
+        });
+
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const audioContext = new AudioCtx();
+        if (audioContext.state === 'suspended') {
+          await audioContext.resume();
+        }
+
+        const sourceNode = audioContext.createMediaStreamSource(stream);
+        const gainNode = audioContext.createGain();
+        gainNode.gain.value = state.micGain;
+
+        const analyser = audioContext.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.78;
+
+        sourceNode.connect(gainNode);
+        gainNode.connect(analyser);
+
+        state.mediaStream = stream;
+        state.audioContext = audioContext;
+        state.sourceNode = sourceNode;
+        state.gainNode = gainNode;
+        state.analyser = analyser;
+
+        startWaveformLoop();
+      }
+
+      function teardownWebAudio() {
+        if (state.rafId) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+        if (state.mediaStream) {
+          state.mediaStream.getTracks().forEach((track) => track.stop());
+          state.mediaStream = null;
+        }
+        if (state.audioContext) {
+          state.audioContext.close().catch(() => {});
+          state.audioContext = null;
+        }
+        state.analyser = null;
+        state.sourceNode = null;
+        state.gainNode = null;
+        resetWaveformBars();
+      }
+
+      function startWaveformLoop() {
+        if (!state.analyser) return;
+
+        const bufferLength = state.analyser.frequencyBinCount;
+        const freqData = new Uint8Array(bufferLength);
+        const timeData = new Uint8Array(bufferLength);
+        let lowSignalFrames = 0;
+
+        const renderFrame = () => {
+          if (!state.isListening || !state.analyser) return;
+
+          state.analyser.getByteFrequencyData(freqData);
+          state.analyser.getByteTimeDomainData(timeData);
+
+          let sumSquares = 0;
+          for (let i = 0; i < timeData.length; i++) {
+            const norm = (timeData[i] - 128) / 128;
+            sumSquares += norm * norm;
+          }
+          const rms = Math.sqrt(sumSquares / timeData.length);
+          const levelPercent = Math.min(100, Math.round(rms * 260));
+
+          dom.volumeMeterFill.style.width = `${levelPercent}%`;
+          dom.dbReadout.textContent = `${levelPercent}%`;
+
+          let barColorClass = 'bg-indigo-500';
+          dom.volumeMeterFill.className = 'h-full rounded-full transition-all duration-75 bg-indigo-500';
+
+          if (levelPercent >= 78) {
+            barColorClass = 'bg-rose-500';
+            dom.volumeMeterFill.className = 'h-full rounded-full transition-all duration-75 bg-rose-500';
+            lowSignalFrames = 0;
+            dom.audioFeedbackText.textContent = 'High input / background noise — lower gain or move mic back.';
+          } else if (levelPercent <= 5) {
+            lowSignalFrames++;
+            if (lowSignalFrames > 35 && !state.lastInterimText && !state.runningBufferText) {
+              dom.audioFeedbackText.textContent = 'Low mic signal — speak closer or raise Gain (1.2x / 1.5x).';
+            } else if (!state.lastInterimText) {
+              dom.audioFeedbackText.textContent = 'Listening quietly — ready for Speaker 1.';
+            }
+          } else {
+            lowSignalFrames = 0;
+            dom.audioFeedbackText.textContent = 'Good voice level detected — capturing live words.';
+          }
+
+          // Clamp max bar height to 48px inside the 56px (h-14) locked bar strip
+          const usableBins = Math.max(1, Math.floor(bufferLength * 0.65));
+          const totalBars = state.barElements.length;
+
+          for (let i = 0; i < totalBars; i++) {
+            const bar = state.barElements[i];
+            const binIndex = Math.min(usableBins - 1, Math.floor((i / totalBars) * usableBins));
+            const amp = freqData[binIndex] / 255;
+
+            const centerFactor = 1 - 0.35 * Math.abs((i / Math.max(1, totalBars - 1)) * 2 - 1);
+            const targetHeight = Math.max(6, Math.min(48, Math.round((5 + amp * 42) * centerFactor)));
+
+            bar.style.height = `${targetHeight}px`;
+            bar.classList.remove('bg-slate-300/90', 'bg-indigo-500', 'bg-amber-500', 'bg-rose-500');
+            bar.classList.add(barColorClass);
+          }
+
+          state.rafId = requestAnimationFrame(renderFrame);
+        };
+
+        state.rafId = requestAnimationFrame(renderFrame);
+      }
+
+      // =========================================================================
+      // 5. RESILIENT WEB SPEECH API REAL-TIME TRANSCRIPTION (EN & TL)
+      // =========================================================================
+
+      function clearScheduledRestart() {
+        if (state.restartTimerId) {
+          clearTimeout(state.restartTimerId);
+          state.restartTimerId = null;
+        }
+      }
+
+      /**
+       * Moves buffered and interim words into a finalized Speaker 1 entry
+       * so nothing is lost on pause, stop, or language switch.
+       */
+      function flushInterimToTranscript(source = 'flush') {
+        const combined = [state.runningBufferText, state.lastInterimText]
+          .map((s) => String(s || '').trim())
+          .filter(Boolean)
+          .join(' ')
+          .trim();
+
+        state.lastInterimText = '';
+        state.runningBufferText = '';
+        dom.interimBox.classList.add('hidden');
+        dom.interimText.textContent = '';
+
+        if (combined && source !== 'discard') {
+          addTranscriptEntry(combined);
+        }
+      }
+
+      function startRecognitionSafe() {
+        if (!state.recognition || !state.isListening || state.userRequestedStop) return;
+        if (state.isRecognitionRunning) return;
+
+        clearScheduledRestart();
+        state.recognition.lang = getEffectiveLangCode(state.currentSpeechLangKey);
+
+        try {
+          state.recognition.start();
+        } catch (_) {
+          if (!state.isRecognitionRunning) {
+            scheduleRecognitionRestart(220);
+          }
+        }
+      }
+
+      function scheduleRecognitionRestart(delayMs = 140) {
+        if (!state.isListening || state.userRequestedStop || !state.recognition) return;
+        if (state.restartTimerId) return;
+
+        state.restartAttempts += 1;
+        const backoff = Math.min(1200, delayMs + Math.min(5, state.restartAttempts - 1) * 90);
+        const shortLang = LANG_CONFIG[state.currentSpeechLangKey].short;
+
+        dom.liveDot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-live-dot';
+        dom.liveStateText.textContent = `Restarting Stream (${shortLang})`;
+
+        state.restartTimerId = setTimeout(() => {
+          state.restartTimerId = null;
+          if (state.isListening && !state.userRequestedStop && !state.isRecognitionRunning) {
+            startRecognitionSafe();
+          }
+        }, backoff);
+      }
+
+      function initSpeechRecognition() {
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRec) {
+          state.speechSupported = false;
+          return null;
+        }
+
+        state.speechSupported = true;
+        const recognition = new SpeechRec();
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+        recognition.lang = getEffectiveLangCode(state.currentSpeechLangKey);
+
+        recognition.onstart = () => {
+          const genAtStart = state.sessionGeneration;
+          if (genAtStart !== state.sessionGeneration) return;
+
+          state.isRecognitionRunning = true;
+          state.restartAttempts = 0;
+          const shortLang = LANG_CONFIG[state.currentSpeechLangKey].short;
+
+          dom.liveDot.className = 'w-2 h-2 rounded-full bg-rose-500 animate-live-dot';
+          dom.liveStateText.textContent = `Listening (${shortLang})`;
+          syncLanguageIndicators();
+        };
+
+        recognition.onresult = (event) => {
+          let interimTranscript = '';
+          let finalChunk = '';
+
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const transcriptPiece = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+              finalChunk += transcriptPiece;
+            } else {
+              interimTranscript += transcriptPiece;
+            }
+          }
+
+          const cleanedFinal = finalChunk.trim();
+          const cleanedInterim = interimTranscript.trim();
+
+          if (state.langMode === 'auto-bilingual' && (cleanedFinal || cleanedInterim)) {
+            const sample = cleanedFinal || cleanedInterim;
+            const inferred = detectLikelyLangKey(sample);
+            if (inferred !== state.currentSpeechLangKey && sample.split(/\s+/).length >= 2) {
+              state.currentSpeechLangKey = inferred;
+              dom.activeLangBadge.textContent = `${LANG_CONFIG[inferred].short} (Auto)`;
+              dom.interimLangTag.textContent = LANG_CONFIG[inferred].short;
+            }
+          }
+
+          if (cleanedFinal) {
+            const mergedFinal = [state.runningBufferText, cleanedFinal]
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .join(' ')
+              .trim();
+            state.runningBufferText = '';
+            state.lastInterimText = '';
+            dom.interimBox.classList.add('hidden');
+            dom.interimText.textContent = '';
+            addTranscriptEntry(mergedFinal);
+          }
+
+          const liveNow = [state.runningBufferText, cleanedInterim]
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .join(' ')
+            .trim();
+
+          state.lastInterimText = cleanedInterim;
+
+          if (liveNow) {
+            const shortLang = LANG_CONFIG[state.currentSpeechLangKey].short;
+            dom.liveDot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-live-dot';
+            dom.liveStateText.textContent = `Interim Active (${shortLang})`;
+            dom.interimTimestamp.textContent = formatClockHHMMSS();
+            dom.interimLangTag.textContent = shortLang;
+            dom.interimText.textContent = liveNow;
+            dom.interimBox.classList.remove('hidden');
+          } else if (!cleanedFinal) {
+            dom.interimBox.classList.add('hidden');
+            dom.interimText.textContent = '';
+          }
+        };
+
+        recognition.onerror = (event) => {
+          state.isRecognitionRunning = false;
+          const errType = event.error || 'unknown';
+          const shortLang = LANG_CONFIG[state.currentSpeechLangKey].short;
+
+          if (state.lastInterimText) {
+            state.runningBufferText = [state.runningBufferText, state.lastInterimText]
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .join(' ')
+              .trim();
+            state.lastInterimText = '';
+          }
+
+          if (errType === 'not-allowed' || errType === 'service-not-allowed') {
+            showBanner('Microphone permission was denied. Allow mic access in your browser or use the quick-add box below.', 'error');
+            stopLiveSession(false);
+          } else if (errType === 'language-not-supported') {
+            if (state.currentSpeechLangKey === 'tl' && !state.useTagalogFallbackLocale) {
+              state.useTagalogFallbackLocale = true;
+              showBanner('Switching Tagalog locale fallback to tl-PH and restarting stream...', 'info');
+              scheduleRecognitionRestart(120);
+            } else {
+              showBanner('Selected language code is not supported by this browser speech engine. Try toggling EN ⇄ TL or typing below.', 'warn');
+            }
+          } else if (errType === 'no-speech') {
+            dom.liveStateText.textContent = `Listening (${shortLang})`;
+            dom.audioFeedbackText.textContent = 'No speech heard yet — stream stays active; keep talking or check mic mute.';
+            scheduleRecognitionRestart(160);
+          } else if (errType === 'audio-capture') {
+            showBanner('Audio capture hiccup detected — retrying microphone stream automatically.', 'warn');
+            scheduleRecognitionRestart(300);
+          } else if (errType === 'network' || errType === 'aborted') {
+            scheduleRecognitionRestart(180);
+          } else {
+            scheduleRecognitionRestart(220);
+          }
+        };
+
+        recognition.onend = () => {
+          state.isRecognitionRunning = false;
+
+          if (state.lastInterimText) {
+            state.runningBufferText = [state.runningBufferText, state.lastInterimText]
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .join(' ')
+              .trim();
+            state.lastInterimText = '';
+          }
+
+          if (state.runningBufferText) {
+            dom.interimTimestamp.textContent = formatClockHHMMSS();
+            dom.interimLangTag.textContent = LANG_CONFIG[state.currentSpeechLangKey].short;
+            dom.interimText.textContent = state.runningBufferText;
+            dom.interimBox.classList.remove('hidden');
+          }
+
+          if (state.isListening && !state.userRequestedStop) {
+            scheduleRecognitionRestart(110);
+          } else {
+            flushInterimToTranscript('stop');
+          }
+        };
+
+        return recognition;
+      }
+
+      // =========================================================================
+      // 6. SESSION START / STOP & TIMER CONTROLS
+      // =========================================================================
+
+      async function startLiveSession() {
+        if (state.isListening) return;
+
+        hideBanner();
+        state.sessionGeneration += 1;
+        state.userRequestedStop = false;
+        state.isListening = true;
+        state.restartAttempts = 0;
+
+        dom.micToggleBtn.setAttribute('aria-pressed', 'true');
+        dom.micToggleBtn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700', 'shadow-indigo-500/25');
+        dom.micToggleBtn.classList.add('bg-rose-600', 'hover:bg-rose-700', 'shadow-rose-500/25');
+        dom.micIconStart.classList.add('hidden');
+        dom.micIconStop.classList.remove('hidden');
+
+        dom.liveDot.className = 'w-2 h-2 rounded-full bg-rose-500 animate-live-dot';
+        dom.liveStateText.textContent = `Starting (${LANG_CONFIG[state.currentSpeechLangKey].short})...`;
+        dom.statusSubtitle.textContent = 'Connecting microphone and live EN/TL speech stream...';
+
+        if (state.timerIntervalId) clearInterval(state.timerIntervalId);
+        state.timerIntervalId = setInterval(() => {
+          state.elapsedSeconds += 1;
+          dom.elapsedTimer.textContent = formatElapsedMMSS(state.elapsedSeconds);
+        }, 1000);
+
+        try {
+          await setupWebAudio();
+        } catch (audioErr) {
+          showBanner(`${audioErr.message} You can still test live text using the quick-add box below.`, 'warn');
+        }
+
+        if (!state.recognition) {
+          state.recognition = initSpeechRecognition();
+        }
+
+        if (state.recognition) {
+          configureBilingualAutoTimer();
+          startRecognitionSafe();
+        } else {
+          dom.liveStateText.textContent = 'Unsupported Browser (Manual Mode)';
+          dom.statusSubtitle.textContent = 'Web Speech API unavailable here — waveform is active; type or test lines below.';
+          showBanner('Unsupported browser fallback: SpeechRecognition is not supported in this browser. Use Chrome/Edge for live mic speech, or type lines below to test the transcript and summary.', 'info');
+        }
+      }
+
+      function stopLiveSession() {
+        state.userRequestedStop = true;
+        state.isListening = false;
+        state.isRecognitionRunning = false;
+        state.sessionGeneration += 1;
+
+        clearScheduledRestart();
+        clearBilingualAutoTimer();
+
+        if (state.timerIntervalId) {
+          clearInterval(state.timerIntervalId);
+          state.timerIntervalId = null;
+        }
+
+        if (state.recognition) {
+          try {
+            state.recognition.abort();
+          } catch (_) {
+            try {
+              state.recognition.stop();
+            } catch (__) {
+              // Ignore if already stopped
+            }
+          }
+        }
+
+        flushInterimToTranscript('stop');
+        teardownWebAudio();
+
+        dom.micToggleBtn.setAttribute('aria-pressed', 'false');
+        dom.micToggleBtn.classList.remove('bg-rose-600', 'hover:bg-rose-700', 'shadow-rose-500/25');
+        dom.micToggleBtn.classList.add('bg-indigo-600', 'hover:bg-indigo-700', 'shadow-indigo-500/25');
+        dom.micIconStop.classList.add('hidden');
+        dom.micIconStart.classList.remove('hidden');
+
+        dom.liveDot.className = 'w-2 h-2 rounded-full bg-slate-300';
+        dom.liveStateText.textContent = 'Mic Off';
+        dom.statusSubtitle.textContent = 'Session paused — click the mic button anytime to resume live EN/TL transcription';
+        dom.audioFeedbackText.textContent = 'Microphone is off.';
+      }
+
+      // =========================================================================
+      // 7. TRANSCRIPT RENDERING, EDITING & AUTO-UPDATING SUMMARY
+      // =========================================================================
+
+      function addTranscriptEntry(text) {
+        const cleanText = String(text || '').trim();
+        if (!cleanText) return;
+
+        const entry = {
+          id: `line-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          timestamp: formatClockHHMMSS(),
+          text: cleanText,
+          langShort: LANG_CONFIG[state.currentSpeechLangKey].short,
+        };
+
+        state.entries.push(entry);
+        state.activeEntryId = entry.id;
+        renderTranscript();
+        updateLiveSummary();
+      }
+
+      function renderTranscript() {
+        const count = state.entries.length;
+        dom.entryCountBadge.textContent = `${count} ${count === 1 ? 'line' : 'lines'}`;
+
+        if (count === 0) {
+          dom.transcriptList.innerHTML = '';
+          dom.transcriptList.appendChild(dom.emptyTranscriptState);
+          dom.emptyTranscriptState.classList.remove('hidden');
+          return;
+        }
+
+        dom.emptyTranscriptState.classList.add('hidden');
+        dom.transcriptList.innerHTML = '';
+
+        state.entries.forEach((entry) => {
+          const isActive = entry.id === state.activeEntryId;
+
+          const row = document.createElement('div');
+          row.className = `group flex flex-col sm:flex-row sm:items-start gap-1.5 sm:gap-5 px-3.5 py-3 rounded-xl transition-colors ${
+            isActive
+              ? 'bg-indigo-50/65 ring-1 ring-indigo-200/70'
+              : 'hover:bg-slate-50/90'
+          }`;
+
+          const timeEl = document.createElement('span');
+          timeEl.className = 'text-xs font-mono text-slate-400 pt-0.5 shrink-0 select-none tabular-nums';
+          timeEl.textContent = entry.timestamp;
+
+          const speakerWrap = document.createElement('div');
+          speakerWrap.className = 'flex items-center gap-1.5 w-28 shrink-0 select-none';
+
+          const speakerEl = document.createElement('span');
+          speakerEl.className = 'text-xs sm:text-sm font-semibold text-indigo-600';
+          speakerEl.textContent = 'Speaker 1';
+
+          const langBadge = document.createElement('span');
+          langBadge.className = 'text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600';
+          langBadge.textContent = entry.langShort || 'EN';
+
+          speakerWrap.appendChild(speakerEl);
+          speakerWrap.appendChild(langBadge);
+
+          const textEl = document.createElement('div');
+          textEl.className = 'flex-1 text-sm text-slate-800 leading-relaxed rounded-lg px-1.5 py-0.5 -mx-1.5 -my-0.5 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-400/40';
+          textEl.contentEditable = 'true';
+          textEl.textContent = entry.text;
+          textEl.setAttribute('aria-label', `Speaker 1 transcript at ${entry.timestamp}`);
+
+          textEl.addEventListener('focus', () => {
+            state.activeEntryId = entry.id;
+          });
+
+          textEl.addEventListener('input', () => {
+            entry.text = textEl.textContent.trim();
+            updateLiveSummary();
+          });
+
+          row.appendChild(timeEl);
+          row.appendChild(speakerWrap);
+          row.appendChild(textEl);
+          dom.transcriptList.appendChild(row);
+        });
+
+        dom.transcriptList.scrollTop = dom.transcriptList.scrollHeight;
+      }
+
+      function updateLiveSummary() {
+        const validLines = state.entries.map((e) => e.text.trim()).filter(Boolean);
+        const fullText = validLines.join(' ').trim();
+
+        const words = fullText ? fullText.split(/\s+/).filter(Boolean) : [];
+        dom.wordCountMetric.textContent = `${words.length} ${words.length === 1 ? 'word' : 'words'}`;
+        dom.lineCountMetric.textContent = `${validLines.length} ${validLines.length === 1 ? 'entry' : 'entries'}`;
+
+        if (!fullText) {
+          dom.summaryBullets.innerHTML = `
+            <li class="flex items-start gap-2.5 text-slate-400">
+              <span class="mt-0.5 w-4 h-4 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center shrink-0 text-[10px]">✓</span>
+              <span>Key takeaways and main points from Speaker 1 will automatically appear here as you speak.</span>
+            </li>
+          `;
+          return;
+        }
+
+        const sentences = fullText
+          .split(/(?<=[.!?])\s+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+
+        const sourcePoints = sentences.length >= 2 ? sentences : validLines;
+        const selectedPoints = sourcePoints.slice(-3).map((pt) => {
+          return pt.length > 145 ? `${pt.slice(0, 142).trim()}...` : pt;
+        });
+
+        dom.summaryBullets.innerHTML = '';
+        selectedPoints.forEach((point) => {
+          const li = document.createElement('li');
+          li.className = 'flex items-start gap-2.5 text-slate-700';
+
+          const checkBadge = document.createElement('span');
+          checkBadge.className = 'mt-0.5 w-4 h-4 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 text-[10px] font-bold';
+          checkBadge.textContent = '✓';
+
+          const span = document.createElement('span');
+          span.className = 'leading-relaxed';
+          span.textContent = point;
+
+          li.appendChild(checkBadge);
+          li.appendChild(span);
+          dom.summaryBullets.appendChild(li);
+        });
+      }
+
+      // =========================================================================
+      // 8. COPY, EXPORT .TXT & RESET HANDLERS
+      // =========================================================================
+
+      function getFormattedTranscriptText() {
+        return state.entries
+          .filter((e) => e.text.trim())
+          .map((e) => `[${e.timestamp}] Speaker 1 (${e.langShort || 'EN'}): ${e.text.trim()}`)
+          .join('\n');
+      }
+
+      function handleCopyTranscript() {
+        const content = getFormattedTranscriptText();
+        if (!content) {
+          showBanner('Nothing to copy yet — speak into the mic or add a line first.', 'info');
+          return;
+        }
+
+        const tempArea = document.createElement('textarea');
+        tempArea.value = content;
+        tempArea.setAttribute('readonly', '');
+        tempArea.style.position = 'fixed';
+        tempArea.style.opacity = '0';
+        document.body.appendChild(tempArea);
+        tempArea.select();
+
+        let copied = false;
+        try {
+          copied = document.execCommand('copy');
+        } catch (_) {
+          copied = false;
+        }
+        document.body.removeChild(tempArea);
+
+        if (copied) {
+          const prevLabel = dom.copyBtnLabel.textContent;
+          dom.copyBtnLabel.textContent = 'Copied!';
+          setTimeout(() => {
+            dom.copyBtnLabel.textContent = prevLabel;
+          }, 1600);
+          showBanner('Transcript copied to clipboard.', 'success');
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(content).then(
+            () => showBanner('Transcript copied to clipboard.', 'success'),
+            () => showBanner('Unable to copy automatically in this browser view.', 'warn')
+          );
+        } else {
+          showBanner('Unable to copy automatically in this browser view.', 'warn');
+        }
+      }
+
+      function handleExportTxt() {
+        const content = getFormattedTranscriptText();
+        if (!content) {
+          showBanner('Transcript is empty — nothing to export yet.', 'info');
+          return;
+        }
+
+        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const stamp = new Date().toISOString().slice(0, 10);
+        link.href = url;
+        link.download = `speaker-1-transcript-${stamp}.txt`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showBanner('Exported transcript as .TXT file.', 'success');
+      }
+
+      function handleResetAll() {
+        stopLiveSession();
+        state.entries = [];
+        state.activeEntryId = null;
+        state.lastInterimText = '';
+        state.runningBufferText = '';
+        state.elapsedSeconds = 0;
+        dom.elapsedTimer.textContent = '00:00';
+        dom.interimBox.classList.add('hidden');
+        dom.interimText.textContent = '';
+        syncLanguageIndicators();
+        renderTranscript();
+        updateLiveSummary();
+        hideBanner();
+      }
+
+      // =========================================================================
+      // 9. EVENT LISTENERS & INITIALIZATION
+      // =========================================================================
+
+      dom.micToggleBtn.addEventListener('click', () => {
+        if (state.isListening) {
+          stopLiveSession();
+        } else {
+          startLiveSession();
+        }
+      });
+
+      dom.quickLangToggleBtn.addEventListener('click', () => {
+        toggleEnTlQuick();
+      });
+
+      dom.commitInterimNowBtn.addEventListener('click', () => {
+        flushInterimToTranscript('manual-lock');
+      });
+
+      dom.gainButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = parseFloat(btn.dataset.gain || '1.0');
+          state.micGain = Number.isNaN(val) ? 1.0 : val;
+
+          if (state.gainNode && state.audioContext) {
+            state.gainNode.gain.setTargetAtTime(state.micGain, state.audioContext.currentTime, 0.04);
+          }
+
+          dom.gainButtons.forEach((b) => {
+            const active = b === btn;
+            b.className = active
+              ? 'gain-btn px-2 py-0.5 rounded-lg text-xs font-semibold bg-white text-indigo-600 shadow-xs transition-colors cursor-pointer'
+              : 'gain-btn px-2 py-0.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer';
+          });
+        });
+      });
+
+      dom.langSelect.addEventListener('change', () => {
+        const mode = dom.langSelect.value;
+        state.langMode = mode;
+
+        if (mode === 'en-US') {
+          clearBilingualAutoTimer();
+          switchLanguageKey('en', 'select');
+        } else if (mode === 'fil-PH') {
+          clearBilingualAutoTimer();
+          switchLanguageKey('tl', 'select');
+        } else if (mode === 'auto-bilingual') {
+          configureBilingualAutoTimer();
+          syncLanguageIndicators();
+          if (state.isListening) {
+            showBanner('Bilingual Auto mode enabled: samples EN & TL smoothly during pauses. Use EN ⇄ TL or Alt+L anytime to lock immediately.', 'info');
+          }
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.altKey && (e.key === 'l' || e.key === 'L')) {
+          e.preventDefault();
+          toggleEnTlQuick();
+        }
+      });
+
+      dom.manualAddForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = dom.manualTextInput.value.trim();
+        if (!text) return;
+        addTranscriptEntry(text);
+        dom.manualTextInput.value = '';
+      });
+
+      dom.copyBtn.addEventListener('click', handleCopyTranscript);
+      dom.exportBtn.addEventListener('click', handleExportTxt);
+      dom.clearBtn.addEventListener('click', handleResetAll);
+      dom.dismissBannerBtn.addEventListener('click', hideBanner);
+
+      window.addEventListener('resize', () => {
+        buildWaveformBars();
+      });
+
+      window.addEventListener('beforeunload', () => {
+        stopLiveSession();
+      });
+
+      // Initial setup
+      buildWaveformBars();
+      syncLanguageIndicators();
+      renderTranscript();
+      updateLiveSummary();
+    })();
+  </script>
+</body>
+</html>
